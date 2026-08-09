@@ -94,7 +94,7 @@ type dir
    directories). *)
 type 'a moveCands = ('a moveCand list * 'a moveCand list) ref
 
-module FPMap =
+module FilMap =
   Hashtbl.Make
     (struct
        type t = Os.fullfingerprint
@@ -102,19 +102,27 @@ module FPMap =
        let equal = Os.fullfingerprintEqual
      end)
 
+module DirMap =
+  Hashtbl.Make
+    (struct
+       type t = int
+       let hash = Hashtbl.hash
+       let equal = Int.equal
+     end)
+
 (* Since moves are detected on the client then must keep candidates for both
    replicas separately. *)
-let files1 : file moveCands FPMap.t = FPMap.create 1000
-let files2 : file moveCands FPMap.t = FPMap.create 1000
+let files1 : file moveCands FilMap.t = FilMap.create 1000
+let files2 : file moveCands FilMap.t = FilMap.create 1000
 
-let dirs1 : (int, dir moveCands) Hashtbl.t = Hashtbl.create 100
-let dirs2 : (int, dir moveCands) Hashtbl.t = Hashtbl.create 100
+let dirs1 : dir moveCands DirMap.t = DirMap.create 100
+let dirs2 : dir moveCands DirMap.t = DirMap.create 100
 
 let reset () =
-  FPMap.reset files1;
-  FPMap.reset files2;
-  Hashtbl.reset dirs1;
-  Hashtbl.reset dirs2;
+  FilMap.reset files1;
+  FilMap.reset files2;
+  DirMap.reset dirs1;
+  DirMap.reset dirs2;
   Hashtbl.reset hides;
   Hashtbl.reset moves
 
@@ -351,8 +359,8 @@ let detect () =
   let t = Unix.gettimeofday () in
   try
     [`REP1; `REP2] |> Safelist.iter (fun rep ->
-      FPMap.iter (fun _ l -> matches t filePref rep !l) (filesOfRep rep);
-      Hashtbl.iter (fun _ l -> matches t commonPref rep !l) (dirsOfRep rep))
+      FilMap.iter (fun _ l -> matches t filePref rep !l) (filesOfRep rep);
+      DirMap.iter (fun _ l -> matches t commonPref rep !l) (dirsOfRep rep))
   with Time ->
     (* This is unlikely to ever happen, except with synthetic test cases. *)
     debug (fun () ->
@@ -378,7 +386,7 @@ let addFileCandidate added rep path fp differ =
         (repToString rep) (if added then "NEW" else "DEL")
         (Path.toString path) (Os.fullfingerprint_to_string fp));
     let map = filesOfRep rep in
-    addCandidate added path fp differ (FPMap.find_opt map) (FPMap.add map)
+    addCandidate added path fp differ (FilMap.find_opt map) (FilMap.add map)
   end
 
 let addDirCandidate added rep path len differ =
@@ -387,7 +395,7 @@ let addDirCandidate added rep path len differ =
       (repToString rep) (if added then "NEW" else "DEL")
       (Path.toString path) len);
   let map = dirsOfRep rep in
-  addCandidate added path len differ (Hashtbl.find_opt map) (Hashtbl.add map)
+  addCandidate added path len differ (DirMap.find_opt map) (DirMap.add map)
 
 let rec hashArchive arch h =
   match arch with
