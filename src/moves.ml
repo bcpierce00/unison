@@ -97,17 +97,25 @@ type 'a moveCands = ('a moveCand list * 'a moveCand list) ref
 module FilMap =
   Hashtbl.Make
     (struct
-       type t = Os.fullfingerprint
-       let hash = Os.fullfingerprintHash
-       let equal = Os.fullfingerprintEqual
+       (* Match both file size and contents' fingerprint *)
+       type t = Uutil.Filesize.t * Os.fullfingerprint
+
+       let hash (l, h) =
+         Hashtbl.hash (l, Os.fullfingerprintHash h)
+       let equal (l, h) (l', h') =
+         Uutil.Filesize.equal l l' && Os.fullfingerprintEqual h h'
      end)
 
 module DirMap =
   Hashtbl.Make
     (struct
-       type t = int
+       (* Match both dir size (item count and byte size) and hash of dir tree *)
+       type dirsize = int * Uutil.Filesize.t
+       type t = dirsize * int (* Hash of directory tree *)
+
        let hash = Hashtbl.hash
-       let equal = Int.equal
+       let equal ((c, l), h) ((c', l'), h') =
+         Int.equal c c' && Uutil.Filesize.equal l l' && Int.equal h h'
      end)
 
 (* Since moves are detected on the client then must keep candidates for both
@@ -379,23 +387,29 @@ let addCandidate added path key differ mfind madd =
         | None -> madd key (ref (add el ([], [])))
         | Some l -> l := add el !l
 
-let addFileCandidate added rep path fp differ =
-  if not (Os.isPseudoFingerprint fp) then begin
+let addFileCandidate added rep path (_, len) fp differ =
+  (* Empty files are not considered *)
+  if len <> Uutil.Filesize.zero && not (Os.isPseudoFingerprint fp) then begin
     debug (fun () ->
-      Util.msg "addFileCandidate: %s %s path=%s, fp=%s\n"
+      Util.msg "addFileCandidate: %s %s path=%s, sz=%s, fp=%s\n"
         (repToString rep) (if added then "NEW" else "DEL")
-        (Path.toString path) (Os.fullfingerprint_to_string fp));
+        (Path.toString path) (Uutil.Filesize.toString len)
+        (Os.fullfingerprint_to_string fp));
     let map = filesOfRep rep in
-    addCandidate added path fp differ (FilMap.find_opt map) (FilMap.add map)
+    addCandidate added path (len, fp) differ (FilMap.find_opt map) (FilMap.add map)
   end
 
-let addDirCandidate added rep path len differ =
-  debug (fun () ->
-    Util.msg "addDirCandidate: %s %s path=%s, contentHash=%d\n"
-      (repToString rep) (if added then "NEW" else "DEL")
-      (Path.toString path) len);
-  let map = dirsOfRep rep in
-  addCandidate added path len differ (DirMap.find_opt map) (DirMap.add map)
+let addDirCandidate added rep path size hash differ =
+  (* Empty directories are not considered *)
+  let (cnt, len) = size in
+  if cnt > 1 then begin
+    debug (fun () ->
+      Util.msg "addDirCandidate: %s %s path=%s, cnt=%d, sz=%s, contentHash=%d\n"
+        (repToString rep) (if added then "NEW" else "DEL")
+        (Path.toString path) cnt (Uutil.Filesize.toString len) hash);
+    let map = dirsOfRep rep in
+    addCandidate added path (size, hash) differ (DirMap.find_opt map) (DirMap.add map)
+  end
 
 let rec hashArchive arch h =
   match arch with
@@ -427,24 +441,25 @@ let processHint rep path differ = function
   | {status = `Created; ui = Updates (File (_, ContentsUpdated (fp, _, _)), _);
         size; _} ->
       (* New file -- potential move target *)
-      if snd size <> Uutil.Filesize.zero then
-        addFileCandidate true rep path fp differ
-  | {status = `Deleted; ui = Updates (Absent, PrevFile (_, fp, _, _)); _} ->
+      addFileCandidate true rep path size fp differ
+  | {status = `Deleted; ui = Updates (Absent, PrevFile (props, fp, _, ress)); _} ->
       (* Deleted file -- potential move source *)
-      addFileCandidate false rep path fp differ
-  | {status = `Created; ui = Updates (Dir (_, chldrn, _, _), _) as ui; _} ->
+      let size = Update.fileSize props ress in
+      addFileCandidate false rep path size fp differ
+  | {status = `Created; ui = Updates (Dir _, _) as ui; size; _} ->
       (* New directory -- potential move target *)
-      if chldrn <> [] then
-        let dirHash = hashArchive (Update.makeArchive ui) 0 in
-        addDirCandidate true rep path dirHash differ
+      let dirHash = hashArchive (Update.makeArchive ui) 0 in
+      addDirCandidate true rep path size dirHash differ
   | {status = `Deleted; ui = Updates (Absent, PrevDir _); _} ->
       (* Deleted directory -- potential move source *)
-      let dirHash = hashArchive (Update.getSubArchiveLocal path) 0 in
+      let localArch = Update.getSubArchiveLocal path in
+      let size = Update.archiveSize localArch in
+      let dirHash = hashArchive localArch 0 in
       (* The archive hash algorithm results in the same value on both the
          client and server. That's why we don't need to transfer the PrevDir
          contents from the server and can use the local archive to get the
          previous dir hash. *)
-      addDirCandidate false rep path dirHash differ
+      addDirCandidate false rep path size dirHash differ
   (* Not interested in the following *)
   | {status = `Created; ui = Updates (Symlink _, _); _}
   | {status = `Deleted; ui = Updates (_, PrevSymlink); _}
