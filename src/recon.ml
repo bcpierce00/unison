@@ -724,7 +724,8 @@ let rec reconcile
      Updates (File (desc2,contentsChanged2) as uc2, _)) ->
        begin match contentsChanged1, contentsChanged2 with
          ContentsUpdated (dig1, _, ress1), ContentsUpdated (dig2, _, ress2)
-         when dig1 = dig2 ->
+         when Props.length desc1 = Props.length desc2 &&
+             Osx.ressLength ress1 = Osx.ressLength ress2 && dig1 = dig2 ->
            if Props.similar desc1 desc2 then
              (add_equal counter equals (uc1, uc2), unequals)
            else
