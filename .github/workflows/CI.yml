@@ -42,24 +42,22 @@ jobs:
       matrix:
         # github regularly deprecates runners.  The current list is
         # at: https://github.com/actions/runner-images
-        # In 2025-10, a macos-14-large runner failed because of
-        # non-payment.
         # For macOS, the mapping of runner names to arm64 vs x86_64
         # appears arbitrary.  We use the latest macOS version to test
         # ocaml 5, letting it be arm64.  Then, we use the oldest
         # non-deprecated version for each arch, for published
         # packages.
         job:
-        - { os: macos-15      , ocaml-version: 5.5.x }
-        - { os: macos-14      , ocaml-version: 4.14.x           , publish: true  , fnsuffix: -macos-arm64 }
+        - { os: macos-26      , ocaml-version: 5.5.x }
+        - { os: macos-15      , ocaml-version: 4.14.x           , publish: true  , fnsuffix: -macos-arm64 }
         - { os: macos-15-intel, ocaml-version: 4.14.x           , publish: true  , fnsuffix: -macos-x86-64 }
         - { os: ubuntu-24.04  , ocaml-version: 5.5.x }
         - { os: ubuntu-22.04  , ocaml-version: 4.14.x }
-        - { os: ubuntu-22.04  , ocaml-version: "ocaml-variants.4.14.4+options,ocaml-option-32bit", publish: true, fnsuffix: -ubuntu-22.04-i386 }
-        - { os: windows-2022  , ocaml-version: "ocaml.4.14.4"            , win-comp: mingw, publish: true        , fnsuffix: -windows-x86_64 }
-        - { os: windows-2022  , ocaml-version: "ocaml.4.14.4,arch-x86_32", win-comp: mingw, publish: true        , fnsuffix: -windows-i386 }
-        - { os: windows-2022  , ocaml-version: "ocaml.4.14.4"            , win-comp: msvc }
-        - { os: windows-2022  , ocaml-version: "ocaml.4.14.4,arch-x86_32", win-comp: msvc }
+        - { os: ubuntu-22.04  , ocaml-version: "ocaml-variants.4.14.5+options,ocaml-option-32bit", publish: true, fnsuffix: -ubuntu-22.04-i386 }
+        - { os: windows-2022  , ocaml-version: "ocaml.4.14.5"            , win-comp: mingw, publish: true        , fnsuffix: -windows-x86_64 }
+        - { os: windows-2022  , ocaml-version: "ocaml.4.14.5,arch-x86_32", win-comp: mingw, publish: true        , fnsuffix: -windows-i386 }
+        - { os: windows-2022  , ocaml-version: "ocaml.4.14.5"            , win-comp: msvc }
+        - { os: windows-2022  , ocaml-version: "ocaml.4.14.5,arch-x86_32", win-comp: msvc }
 
     runs-on: ${{ matrix.job.os }}
 
@@ -661,8 +659,8 @@ jobs:
         - { os: ubuntu-22.04  , ocaml-version: 4.14.x  , ref: v2.52.1 , oldmake: true }
         - { os: windows-2022  , ocaml-version: 4.14.x  , ref: v2.54.0 }
         - { os: windows-2022  , ocaml-version: 4.14.x  , ref: v2.52.1 , oldmake: true }
-        - { os: macos-14      , ocaml-version: 5.5.x   , ref: v2.54.0 }
-        - { os: macos-14      , ocaml-version: 4.14.x  , ref: v2.52.1 , oldmake: true }
+        - { os: macos-15      , ocaml-version: 5.5.x   , ref: v2.54.0 }
+        - { os: macos-15      , ocaml-version: 4.14.x  , ref: v2.52.1 , oldmake: true }
 
     runs-on: ${{ matrix.job.os }}
 
@@ -860,7 +858,7 @@ jobs:
       matrix:
         job:
         - { os: ubuntu-24.04   , ocaml-compiler: 4.12.x }
-        - { os: macos-14       , ocaml-compiler: 4.14.x }
+        - { os: macos-15       , ocaml-compiler: 4.14.x }
 
     runs-on: ${{ matrix.job.os }}
 
@@ -918,7 +916,7 @@ jobs:
       matrix:
         job:
         - { ocaml-version: 4.14.x, publish: true, fnsuffix: -ubuntu-22.04-x86_64 }
-        - { ocaml-version: "ocaml-variants.4.14.4+options,ocaml-option-musl,ocaml-option-static,ocaml-option-flambda", publish: true, fnsuffix: -ubuntu-22.04-x86_64-static, static: -static }
+        - { ocaml-version: "ocaml-variants.4.14.5+options,ocaml-option-musl,ocaml-option-static,ocaml-option-flambda", publish: true, fnsuffix: -ubuntu-22.04-x86_64-static, static: -static }
         - { ocaml-version: 4.12.x }
         - { ocaml-version: ocaml-base-compiler.4.08.1 }
 
