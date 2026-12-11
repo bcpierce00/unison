@@ -92,7 +92,9 @@ let checkForChangesToSourceLocal
       assert (Os.isPseudoFingerprint archFp);
       (* ... so we can't compare the archive with the source; instead we
          need to compare the current source to the new fingerprint: *)
-      if newfp <> Os.fingerprint fspathFrom pathFrom sourceType then
+      if Props.length sourceInfo.desc <> Props.length archDesc
+          || Osx.ressLength sourceInfo.osX.ressInfo <> Osx.ressLength archRess
+          || newfp <> Os.fingerprint fspathFrom pathFrom sourceType then
         raise (Util.Transient (Printf.sprintf
           "Current source file %s\n not same as transferred file.  \
            Transfer aborted."
@@ -202,10 +204,14 @@ let mtransferStatus = Umarshal.(sum3
  *)
 let paranoidCheck fspathTo pathTo realPathTo desc fp ress =
   let info = Fileinfo.getBasic false fspathTo pathTo in
-  let fp' = Os.fingerprint fspathTo pathTo info.Fileinfo.typ in
+  let fp' = lazy (Os.fingerprint fspathTo pathTo info.Fileinfo.typ) in
   if Os.isPseudoFingerprint fp then begin
+    let fp' = Lazy.force fp' in
     Lwt.return (TransferNeedsDoubleCheckAgainstCurrentSource (info,fp'))
-  end else if fp' <> fp then begin
+  end else if Props.length desc <> Props.length info.desc
+      || Osx.ressLength ress <> Osx.ressLength info.osX.ressInfo
+      || Lazy.force fp' <> fp then begin
+    let fp' = Lazy.force fp' in
     debug (fun() -> Util.msg "Fingerprints differ: %s vs %s\n"
       (Os.fullfingerprint_to_string fp)
       (Os.fullfingerprint_to_string fp'));

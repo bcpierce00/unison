@@ -1603,7 +1603,9 @@ let checkContentsChange
     debug (fun() -> Util.msg "  archive digest = %s   current digest = %s\n"
              (Os.fullfingerprint_to_string archFp)
              (Os.fullfingerprint_to_string newFp));
-    if archFp = newFp then begin
+    if Props.length archDesc = Props.length newDesc &&
+        Osx.ressLength archRess = Osx.ressLength newRess &&
+        archFp = newFp then begin
       let propsUpdates = checkPropChange newDesc archive archDesc in
       let propsChanged = propsUpdates <> NoUpdates in
       (* Only update the archive if there is nothing to propagate (with one

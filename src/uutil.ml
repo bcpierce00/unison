@@ -57,6 +57,7 @@ module type FILESIZE = sig
   val toInt : t -> int
   val toInt64 : t -> int64
   val fromStats : Unix.LargeFile.stats -> t
+  val equal : t -> t -> bool
   val hash : t -> int
   val percentageOfTotalSize : t -> t -> float
 end
@@ -76,6 +77,7 @@ module Filesize : FILESIZE = struct
   let toInt x = Int64.to_int x
   let toInt64 x = x
   let fromStats st = st.Unix.LargeFile.st_size
+  let equal = Int64.equal
   let hash x =
     hash2 (Int64.to_int x) (Int64.to_int (Int64.shift_right_logical x 31))
   let percentageOfTotalSize current total =

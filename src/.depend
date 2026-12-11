@@ -879,6 +879,7 @@ recon.cmo : \
     ubase/prefs.cmi \
     pred.cmi \
     path.cmi \
+    osx.cmi \
     name.cmi \
     moves.cmi \
     globals.cmi \
@@ -898,6 +899,7 @@ recon.cmx : \
     ubase/prefs.cmx \
     pred.cmx \
     path.cmx \
+    osx.cmx \
     name.cmx \
     moves.cmx \
     globals.cmx \

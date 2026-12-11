@@ -80,6 +80,10 @@ val showArchive: archive -> unit
 (* Compute the size of an update *)
 val updateSize : Path.t -> Common.updateItem -> int * Uutil.Filesize.t
 
+(* .. the same algorithm as used by [updateSize] above *)
+val archiveSize : archive -> int * Uutil.Filesize.t
+val fileSize : Props.t -> Osx.ressStamp -> int * Uutil.Filesize.t
+
 (* Iterate on all files in an archive *)
 val iterFiles :
   Fspath.t -> Path.local -> archive ->

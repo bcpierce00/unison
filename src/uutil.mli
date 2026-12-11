@@ -31,6 +31,7 @@ module type FILESIZE = sig
   val toInt : t -> int
   val toInt64 : t -> int64
   val fromStats : Unix.LargeFile.stats -> t
+  val equal : t -> t -> bool
   val hash : t -> int
   val percentageOfTotalSize : t -> t -> float
 end
