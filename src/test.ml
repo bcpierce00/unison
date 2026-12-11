@@ -671,6 +671,12 @@ let test() =
       put R1 (Dir ["x", File "bah"]);
       testmoves "11" "Non-rename" `NoMove ~total:2 0;
       check "12" R2 (Dir ["x", File "bah"]);
+      (* Non-rename a dir *)
+      put R1 (Dir []); put R2 (Dir []); sync ();
+      put R1 (Dir ["y", Dir ["a", File "bar"]]); sync ();
+      put R1 (Dir ["x", Dir ["a", File "bah"]]);
+      testmoves "13" "Non-rename dir" `NoMove ~total:2 0;
+      check "14" R2 (Dir ["x", Dir ["a", File "bah"]]);
     );
 
     runtest "moves/renames 2 (reverting)" ["moves-experimental = true"; "force = " ^ rr1] (fun () ->
@@ -832,6 +838,12 @@ let test() =
       put R1 newfs1;
       put R2 newfs2;
       testmoves "2" "Unsupported conflicting dir rename target" `NoMove ~total:4 0;
+      (* Rename a directory with renamed child *)
+      put R1 (Dir []); put R2 (Dir []); sync ();
+      put R1 (Dir ["y", Dir ["a", File "bar"]]); sync ();
+      put R1 (Dir ["x", Dir ["b", File "bar"]]);
+      testmoves "3" "Rename dir with renamed child" `NoMove ~total:2 0;
+      check "4" R2 (Dir ["x", Dir ["b", File "bar"]]);
     );
   end;
 
