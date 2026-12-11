@@ -81,7 +81,8 @@ type 'a moveCand =
   { path : Path.t;
     dir : Path.t;
     name : Name.t;
-    differ : Common.difference }
+    differ : Common.difference;
+    arch : Update.archive option }
 
 type file
 type dir
@@ -313,6 +314,28 @@ let filePref rep best i (a : file moveCand) (b : file moveCand) =
   | _ ->
       commonPref rep best i a b
 
+let dirPref rep best i (a : dir moveCand) (b : dir moveCand) =
+  let rec dirsEqual a b =
+    match a, b with
+    | Update.ArchiveDir (_, childrenA), Update.ArchiveDir (_, childrenB) ->
+        Update.NameMap.equal dirsEqual childrenA childrenB
+    | ArchiveFile (pA, hA, _, _), ArchiveFile (pB, hB, _, _) ->
+        Props.length pA = Props.length pB && Os.fullfingerprintEqual hA hB
+    | ArchiveSymlink contentA, ArchiveSymlink contentB ->
+        String.equal contentA contentB
+    | NoArchive, NoArchive ->
+        true
+    | (ArchiveDir _ | ArchiveFile _ | ArchiveSymlink _ | NoArchive), _ ->
+        false
+  in
+  (* Hash for hashtable does not guarantee dir tree equality; check here *)
+  match a.arch, b.arch with
+  | Some archA, Some archB when dirsEqual archA archB ->
+      commonPref rep best i a b
+  | _ ->
+      (* Nothing to compare or dirs don't match despite hashes being equal *)
+      best
+
 (* A helper function to get the nth element from list and at the same time
    remove it from the list. *)
 let takeNth l n =
@@ -368,7 +391,7 @@ let detect () =
   try
     [`REP1; `REP2] |> Safelist.iter (fun rep ->
       FilMap.iter (fun _ l -> matches t filePref rep !l) (filesOfRep rep);
-      DirMap.iter (fun _ l -> matches t commonPref rep !l) (dirsOfRep rep))
+      DirMap.iter (fun _ l -> matches t dirPref rep !l) (dirsOfRep rep))
   with Time ->
     (* This is unlikely to ever happen, except with synthetic test cases. *)
     debug (fun () ->
@@ -376,13 +399,13 @@ let detect () =
 
 (*------------*)
 
-let addCandidate added path key differ mfind madd =
+let addCandidate added path key differ ?arch mfind madd =
     let add el (al, dl) = if added then el :: al, dl else al, el :: dl in
     match Path.deconstructRev (Path.forceLocal path) with
     | None -> ()
     | Some (name, dir) ->
         let dir = Path.makeGlobal dir in
-        let el = { path; dir; name; differ } in
+        let el = { path; dir; name; differ; arch } in
         match mfind key with
         | None -> madd key (ref (add el ([], [])))
         | Some l -> l := add el !l
@@ -399,7 +422,7 @@ let addFileCandidate added rep path (_, len) fp differ =
     addCandidate added path (len, fp) differ (FilMap.find_opt map) (FilMap.add map)
   end
 
-let addDirCandidate added rep path size hash differ =
+let addDirCandidate added rep path size hash differ arch =
   (* Empty directories are not considered *)
   let (cnt, len) = size in
   if cnt > 1 then begin
@@ -408,7 +431,8 @@ let addDirCandidate added rep path size hash differ =
         (repToString rep) (if added then "NEW" else "DEL")
         (Path.toString path) cnt (Uutil.Filesize.toString len) hash);
     let map = dirsOfRep rep in
-    addCandidate added path (size, hash) differ (DirMap.find_opt map) (DirMap.add map)
+    addCandidate added path (size, hash) differ ~arch
+      (DirMap.find_opt map) (DirMap.add map)
   end
 
 let rec hashArchive arch h =
@@ -448,8 +472,9 @@ let processHint rep path differ = function
       addFileCandidate false rep path size fp differ
   | {status = `Created; ui = Updates (Dir _, _) as ui; size; _} ->
       (* New directory -- potential move target *)
-      let dirHash = hashArchive (Update.makeArchive ui) 0 in
-      addDirCandidate true rep path size dirHash differ
+      let arch = Update.makeArchive ui in
+      let dirHash = hashArchive arch 0 in
+      addDirCandidate true rep path size dirHash differ arch
   | {status = `Deleted; ui = Updates (Absent, PrevDir _); _} ->
       (* Deleted directory -- potential move source *)
       let localArch = Update.getSubArchiveLocal path in
@@ -459,7 +484,7 @@ let processHint rep path differ = function
          client and server. That's why we don't need to transfer the PrevDir
          contents from the server and can use the local archive to get the
          previous dir hash. *)
-      addDirCandidate false rep path size dirHash differ
+      addDirCandidate false rep path size dirHash differ localArch
   (* Not interested in the following *)
   | {status = `Created; ui = Updates (Symlink _, _); _}
   | {status = `Deleted; ui = Updates (_, PrevSymlink); _}
